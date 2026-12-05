@@ -13,12 +13,17 @@ o.description = translate("Automatically update Cloudflare DNS records after spe
 o.rmempty = false
 o.default = 0
 
+o = s:option(Value, "api_token", translate("API Token (scoped)"))
+o.description = translate("Scoped API token with DNS:Edit permission (recommended). If set, it takes precedence over Email + Global API Key")
+o.rmempty = true
+o.password = true
+
 o = s:option(Value, "email", translate("Cloudflare Email"))
-o.description = translate("Your Cloudflare account email")
+o.description = translate("Your Cloudflare account email (not needed when API Token is set)")
 o.rmempty = true
 
 o = s:option(Value, "api_key", translate("API Key"))
-o.description = translate("Cloudflare Global API Key")
+o.description = translate("Cloudflare Global API Key (fallback when API Token is not set)")
 o.rmempty = true
 o.password = true
 
@@ -78,8 +83,8 @@ o.rmempty = true
 o = s2:option(Value, "telegram_chat_id", translate("Chat ID"))
 o.rmempty = true
 
-o = s2:option(Value, "telegram_api", translate("Telegram API Proxy"))
-o.description = translate("Custom API endpoint for Telegram, e.g. api.telegram.org or a proxy like t.me")
+o = s2:option(Value, "telegram_api", translate("Telegram API Host"))
+o.description = translate("Telegram API host, e.g. api.telegram.org or a custom reverse proxy hostname")
 o.default = "api.telegram.org"
 o.rmempty = true
 

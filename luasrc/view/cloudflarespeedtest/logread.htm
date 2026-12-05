@@ -51,24 +51,35 @@ XHR.poll(3, '<%=luci.dispatcher.build_url("admin","services","cloudflarespeedtes
 </div>
 
 <script type="text/javascript">
+var currentIPListType = 'ipv4';
+
 function loadIPv4() {
     XHR.get('<%=luci.dispatcher.build_url("admin","services","cloudflarespeedtest","getiplist")%>', null,
         function(x, data) {
-            if (data) document.getElementById('iplist_content').value = data.ipv4 || '';
+            if (data) {
+                currentIPListType = 'ipv4';
+                document.getElementById('iplist_content').value = data.ipv4 || '';
+            }
         }
     );
 }
 function loadIPv6() {
     XHR.get('<%=luci.dispatcher.build_url("admin","services","cloudflarespeedtest","getiplist")%>', null,
         function(x, data) {
-            if (data) document.getElementById('iplist_content').value = data.ipv6 || '';
+            if (data) {
+                currentIPListType = 'ipv6';
+                document.getElementById('iplist_content').value = data.ipv6 || '';
+            }
         }
     );
 }
 function saveIPList() {
     var content = document.getElementById('iplist_content').value;
     XHR.get('<%=luci.dispatcher.build_url("admin","services","cloudflarespeedtest","saveiplist")%>',
-        {content: content, type: 'ipv4'}, function() { alert('<%:IP list saved!%>'); }
+        {content: content, type: currentIPListType}, function(x, data) {
+            if (data && data.ok) { alert('<%:IP list saved!%>'); }
+            else { alert((data && data.error) || '<%:Save failed!%>'); }
+        }
     );
 }
 function updateIPList() {

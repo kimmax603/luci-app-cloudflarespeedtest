@@ -196,41 +196,21 @@ tvIPs.rows = 12
 tvIPs.readonly = "readonly"
 tvIPs.wrap = "off"
 
-function tvIPs.cfgvalue(e, e)
-	sylogtext = ""
+function tvIPs.cfgvalue(self, section)
+	local txt = ""
 	if a and nixio.fs.access(a) then
-		sylogtext = luci.sys.exec("cat %s 2>/dev/null" % a)
+		txt = luci.sys.exec("cat %s 2>/dev/null" % a)
 	end
-	return sylogtext
+	return txt
 end
 
-tvIPs.write = function(e, e, e)
+tvIPs.write = function(self, section, value)
 end
 
 m.on_after_commit = function(self)
-	local uci = require("luci.model.uci").cursor()
-	local enabled = uci:get("cloudflarespeedtest", "global", "enabled") or "0"
-	local crontab = "/etc/crontabs/root"
-
-	luci.sys.call("sed -i '/cloudflarespeedtest/d' " .. crontab)
-
-	if enabled == "1" then
-		local hour = uci:get("cloudflarespeedtest", "global", "hour") or "5"
-		local minute = uci:get("cloudflarespeedtest", "global", "minute") or "0"
-		local custom = uci:get("cloudflarespeedtest", "global", "custome_cors_enabled") or "0"
-		local cron_expr = uci:get("cloudflarespeedtest", "global", "custome_cron") or ""
-		local entry
-
-		if custom == "1" and cron_expr ~= "" then
-			entry = cron_expr .. " /usr/bin/cloudflarespeedtest/cloudflarespeedtest.sh start"
-		else
-			entry = minute .. " " .. hour .. " * * * /usr/bin/cloudflarespeedtest/cloudflarespeedtest.sh start"
-		end
-
-		luci.sys.call("echo '" .. entry .. "' >> " .. crontab)
-	end
-
-	luci.sys.call("crontab " .. crontab)
+	-- Cron entries are managed exclusively by /etc/init.d/cloudflarespeedtest
+	-- (start_service/reload_service). Just ask the service to re-apply them.
+	luci.sys.call("/etc/init.d/cloudflarespeedtest restart >/dev/null 2>&1")
 end
 
 return m

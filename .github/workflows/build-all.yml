@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - main
+    paths:
+      - cfst_version.txt
+      - luasrc/**
+      - root/**
+      - po/**
+      - .github/workflows/build-all.yml
   workflow_dispatch:
 
 permissions:
@@ -33,21 +39,30 @@ jobs:
           po2lmo po/zh-cn/cloudflarespeedtest.po po/zh-cn/cloudflarespeedtest.zh-cn.lmo
           ls -la po/zh-cn/
 
+      # Release version follows the upstream cfst version in cfst_version.txt.
+      # First build for an upstream version -> tag v<upstream>, pkg <upstream>-1.
+      # Rebuild for the same upstream version (code changed) -> tag v<upstream>-rN, pkg <upstream>-N.
       - name: Determine release version
         id: version
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          BASE_VERSION="2.3.5-9-fixed"
-          LATEST=$(gh release list --limit 100 --json tagName --jq '.[].tagName' | grep -E "^v${BASE_VERSION//./\\.}\\.[0-9]+$" | sed "s/^v${BASE_VERSION}\\.//" | sort -n | tail -1)
-          if [ -z "$LATEST" ]; then
-            NEXT=1
+          UPSTREAM=$(tr -d '[:space:]' < cfst_version.txt)
+          UPSTREAM=${UPSTREAM#v}
+          echo "Upstream cfst version: ${UPSTREAM}"
+          MAX_R=$(gh release list --limit 200 --json tagName --jq '.[].tagName' \
+            | sed -n "s/^v${UPSTREAM//./\\.}-r\([0-9]\+\)$/\1/p" | sort -n | tail -1)
+          if gh release view "v${UPSTREAM}" >/dev/null 2>&1; then
+            NEXT_R=$(( ${MAX_R:-1} + 1 ))
+            RELEASE_VERSION="${UPSTREAM}-${NEXT_R}"
+            RELEASE_TAG="v${UPSTREAM}-r${NEXT_R}"
           else
-            NEXT=$((LATEST + 1))
+            RELEASE_VERSION="${UPSTREAM}-1"
+            RELEASE_TAG="v${UPSTREAM}"
           fi
-          RELEASE_VERSION="${BASE_VERSION}.${NEXT}"
           echo "RELEASE_VERSION=${RELEASE_VERSION}" >> "$GITHUB_ENV"
-          echo "Release version: ${RELEASE_VERSION}"
+          echo "RELEASE_TAG=${RELEASE_TAG}" >> "$GITHUB_ENV"
+          echo "Release version: ${RELEASE_VERSION} (tag ${RELEASE_TAG})"
 
       - name: Build all ipk packages
         run: |
@@ -152,7 +167,7 @@ jobs:
               chmod +x ${PKG_DIR}/usr/bin/cloudflarespeedtest/*.sh
               chmod +x ${PKG_DIR}/etc/init.d/cloudflarespeedtest
 
-              printf "Package: %s\nVersion: %s-1\nDepends: luci-base, curl, openssl-util\nSource: https://github.com/kimmax603/luci-app-cloudflarespeedtest\nLicense: GPL-3.0\nSection: luci\nArchitecture: all\nMaintainer: kimmax603\nTitle: Cloudflare Speed Test (%s)\nDescription: Cloudflare IP speed test with DNS update. Includes cfst %s binary for %s architecture.\n" "${PKG_NAME}" "${PKG_VERSION}" "${ARCH}" "${CFST_VERSION}" "${ARCH}" > ${PKG_DIR}/control/control
+              printf "Package: %s\nVersion: %s\nDepends: luci-base, curl, openssl-util, ca-bundle\nSource: https://github.com/kimmax603/luci-app-cloudflarespeedtest\nLicense: GPL-3.0\nSection: luci\nArchitecture: all\nMaintainer: kimmax603\nTitle: Cloudflare Speed Test (%s)\nDescription: Cloudflare IP speed test with DNS update. Includes cfst %s binary for %s architecture.\n" "${PKG_NAME}" "${PKG_VERSION}" "${ARCH}" "${CFST_VERSION}" "${ARCH}" > ${PKG_DIR}/control/control
 
               echo "/etc/config/cloudflarespeedtest" > ${PKG_DIR}/control/conffiles
 
@@ -166,7 +181,7 @@ jobs:
               echo "2.0" > ${BUILD_DIR}/debian-binary
 
               cd ${BUILD_DIR}
-              IPK_FILE="${PKG_NAME}_${PKG_VERSION}-1_all_${ARCH}.ipk"
+              IPK_FILE="${PKG_NAME}_${PKG_VERSION}_all_${ARCH}.ipk"
               tar czf ${OUTPUT}/${IPK_FILE} ./debian-binary ./control.tar.gz ./data.tar.gz
 
               IPK_SIZE=$(ls -lh ${OUTPUT}/${IPK_FILE} | awk '{print $5}')
@@ -192,8 +207,8 @@ jobs:
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ env.RELEASE_VERSION }}
-          name: v${{ env.RELEASE_VERSION }}
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: ${{ env.RELEASE_TAG }}
           target_commitish: main
           generate_release_notes: true
           files: ${{ github.workspace }}/output/*.ipk

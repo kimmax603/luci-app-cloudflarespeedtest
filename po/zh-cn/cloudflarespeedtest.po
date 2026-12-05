@@ -222,17 +222,23 @@ msgstr "启用 DNS 更新"
 msgid "Automatically update Cloudflare DNS records after speed test"
 msgstr "测速完成后自动更新 Cloudflare DNS 记录"
 
+msgid "API Token (scoped)"
+msgstr "API 令牌（范围受限，推荐）"
+
+msgid "Scoped API token with DNS:Edit permission (recommended). If set, it takes precedence over Email + Global API Key"
+msgstr "具有 DNS:Edit 权限的范围受限 API 令牌（推荐）。设置后将优先于邮箱 + 全局 API 密钥"
+
 msgid "Cloudflare Email"
 msgstr "Cloudflare 邮箱"
 
-msgid "Your Cloudflare account email"
-msgstr "你的 Cloudflare 账户邮箱"
+msgid "Your Cloudflare account email (not needed when API Token is set)"
+msgstr "你的 Cloudflare 账户邮箱（设置了 API 令牌时无需填写）"
 
 msgid "API Key"
 msgstr "API 密钥"
 
-msgid "Cloudflare Global API Key"
-msgstr "Cloudflare 全局 API 密钥"
+msgid "Cloudflare Global API Key (fallback when API Token is not set)"
+msgstr "Cloudflare 全局 API 密钥（未设置 API 令牌时使用）"
 
 msgid "Zone ID"
 msgstr "Zone ID"
@@ -306,11 +312,11 @@ msgstr "Bot Token"
 msgid "Chat ID"
 msgstr "Chat ID"
 
-msgid "Telegram API Proxy"
-msgstr "Telegram API 代理"
+msgid "Telegram API Host"
+msgstr "Telegram API 主机"
 
-msgid "Custom API endpoint for Telegram, e.g. api.telegram.org or a proxy like t.me"
-msgstr "自定义 Telegram API 地址，如 api.telegram.org 或代理如 t.me"
+msgid "Telegram API host, e.g. api.telegram.org or a custom reverse proxy hostname"
+msgstr "Telegram API 主机地址，如 api.telegram.org 或自定义反向代理域名"
 
 msgid "Pushplus Notification"
 msgstr "Pushplus 通知"
@@ -356,3 +362,6 @@ msgstr "IP 列表已保存！"
 
 msgid "IP list updated!"
 msgstr "IP 列表已更新！"
+
+msgid "Save failed!"
+msgstr "保存失败！"

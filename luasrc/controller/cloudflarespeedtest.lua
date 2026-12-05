@@ -1,5 +1,21 @@
 module("luci.controller.cloudflarespeedtest", package.seeall)
 
+local PID_FILE = "/tmp/cfst_run.pid"
+local PROXY_STATE = "/tmp/cfst_proxy_state"
+local MAX_IPLIST_SIZE = 2 * 1024 * 1024
+
+-- Matches IPv4, IPv4/CIDR and IPv6 (optionally with prefix length)
+local function is_valid_ip_line(line)
+	if line:match("^%d+%.%d+%.%d+%.%d+/?%d*$") then
+		return true
+	end
+	-- IPv6: hex groups, dots, optional CIDR prefix
+	if line:match("^[%x:]+(/[0-9]+)?$") and line:find(":") then
+		return true
+	end
+	return false
+end
+
 function index()
 	if not nixio.fs.access("/etc/config/cloudflarespeedtest") then
 		return
@@ -26,14 +42,28 @@ end
 
 function act_status()
 	local e = {}
-	e.running = luci.sys.call("pgrep -f cloudflarespeedtest >/dev/null") == 0
+	-- [.] bracket trick avoids matching the checking shell's own cmdline
+	e.running = luci.sys.call("pgrep -f 'cloudflarespeedtest[.]sh' >/dev/null") == 0
 	luci.http.prepare_content("application/json")
 	luci.http.write_json(e)
 end
 
 function act_stop()
-	luci.sys.call("pgrep -f cloudflarespeedtest.sh | xargs kill -9 2>/dev/null")
-	luci.sys.call("pgrep -x cfst | xargs kill -9 2>/dev/null")
+	-- SIGTERM first so the script's trap can restore proxy plugins,
+	-- then force-kill leftovers
+	if nixio.fs.access(PID_FILE) then
+		local pid = luci.sys.exec("cat " .. PID_FILE .. " 2>/dev/null"):match("^%s*(%d+)%s*$")
+		if pid then
+			luci.sys.call("kill -TERM " .. pid .. " 2>/dev/null")
+		end
+	end
+	-- Note the [.] bracket trick: the calling sh -c cmdline contains the pattern
+	-- literally, so a plain "cloudflarespeedtest.sh" would match itself
+	luci.sys.call("i=0; while pgrep -f 'cloudflarespeedtest[.]sh start' >/dev/null && [ $i -lt 10 ]; do sleep 1; i=$((i+1)); done")
+	luci.sys.call("pgrep -f 'cloudflarespeedtest[.]sh start' | xargs -r kill -9 2>/dev/null")
+	luci.sys.call("pgrep -x cfst | xargs -r kill -9 2>/dev/null")
+	-- Restore proxies in case the script was killed before its trap ran
+	luci.sys.call("[ -s " .. PROXY_STATE .. " ] && /usr/bin/cloudflarespeedtest/cloudflarespeedtest.sh restoreproxies")
 	luci.http.write("")
 end
 
@@ -44,13 +74,13 @@ function act_start()
 end
 
 function get_log()
-	local fs = require "nixio.fs"
 	-- Read last 100 lines for speed
 	local raw = luci.sys.exec("tail -n 100 /var/log/cloudflarespeedtest.log 2>/dev/null") or ""
-	-- Filter: remove progress bars (lines with [...])
+	-- Filter out cfst progress lines (they contain a '%' download percentage)
+	-- but keep normal log lines even if they contain brackets, e.g. "Best IP: 1.2.3.4 [HKG]"
 	local filtered = ""
 	for line in raw:gmatch("([^\n]+)") do
-		if not line:match("%[.*%]") and line:match("%S") then
+		if not line:match("%%") and line:match("%S") then
 			filtered = filtered .. line .. "\n"
 		end
 	end
@@ -74,17 +104,34 @@ function act_get_iplist()
 end
 
 function act_save_iplist()
+	luci.http.prepare_content("application/json")
 	local content = luci.http.formvalue("content") or ""
 	local ip_type = luci.http.formvalue("type") or "ipv4"
-	local fs = require "nixio.fs"
 
-	if ip_type == "ipv6" then
-		fs.writefile("/usr/share/CloudflareSpeedTest/ipv6.txt", content)
-	else
-		fs.writefile("/usr/share/CloudflareSpeedTest/ip.txt", content)
+	if #content > MAX_IPLIST_SIZE then
+		luci.http.write_json({ok = false, error = "Content too large (max 2MB)"})
+		return
 	end
 
-	luci.http.prepare_content("application/json")
+	-- Validate every non-empty line looks like an IP or CIDR
+	local bad_lines = 0
+	for line in content:gmatch("[^\r\n]+") do
+		if not is_valid_ip_line(line) then
+			bad_lines = bad_lines + 1
+			if bad_lines > 5 then break end
+		end
+	end
+	if bad_lines > 0 then
+		luci.http.write_json({ok = false, error = "Invalid IP/CIDR format (" .. bad_lines .. " bad lines)"})
+		return
+	end
+
+	if ip_type == "ipv6" then
+		nixio.fs.writefile("/usr/share/CloudflareSpeedTest/ipv6.txt", content)
+	else
+		nixio.fs.writefile("/usr/share/CloudflareSpeedTest/ip.txt", content)
+	end
+
 	luci.http.write_json({ok = true})
 end
 

@@ -27,6 +27,7 @@ jobs:
           if [ "${LATEST}" != "${CURRENT}" ]; then
             echo "has_update=true" >> $GITHUB_OUTPUT
             echo "new_version=${LATEST}" >> $GITHUB_OUTPUT
+            echo "old_version=${CURRENT}" >> $GITHUB_OUTPUT
           else
             echo "has_update=false" >> $GITHUB_OUTPUT
           fi
@@ -41,21 +42,13 @@ jobs:
           git commit -m "chore: update cfst to ${{ steps.check.outputs.new_version }}"
           git push
 
-      - name: Create new release tag
-        if: steps.check.outputs.has_update == 'true'
-        run: |
-          # 使用 XIU2 的版本号作为 tag
-          NEW_TAG="${{ steps.check.outputs.new_version }}"
-          git tag ${NEW_TAG}
-          git push origin ${NEW_TAG}
-          echo "Created tag: ${NEW_TAG}"
-
       - name: Notify
         if: steps.check.outputs.has_update == 'true'
         run: |
           echo "=========================================="
           echo " cfst updated!"
-          echo " Old version: $(cat cfst_version.txt 2>/dev/null)"
+          echo " Old version: ${{ steps.check.outputs.old_version }}"
           echo " New version: ${{ steps.check.outputs.new_version }}"
-          echo " New ipk will be built automatically"
+          echo " build-all.yml is triggered by this push and"
+          echo " will create the release/tag automatically"
           echo "=========================================="

@@ -23,7 +23,10 @@ add_cron() {
 		config_get_bool custome_cors_enabled $1 custome_cors_enabled
 		config_get custome_cron $1 custome_cron
 
-		if [ "$custome_cors_enabled" = "1" ]; then
+		[ -n "$minute" ] || minute=0
+		[ -n "$hour" ] || hour=5
+
+		if [ "$custome_cors_enabled" = "1" ] && [ -n "$custome_cron" ]; then
 			echo "$custome_cron /usr/bin/cloudflarespeedtest/cloudflarespeedtest.sh start" >> $CRON_FILE
 		else
 			echo "$minute $hour * * * /usr/bin/cloudflarespeedtest/cloudflarespeedtest.sh start" >> $CRON_FILE
