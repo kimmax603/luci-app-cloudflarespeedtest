@@ -6,10 +6,13 @@ Cloudflare 优选 IP OpenWrt LuCI 插件，集成 Cloudflare DNS 自动更新功
 
 - **Cloudflare IP 测速**：完整支持 [XIU2/CloudflareSpeedTest](https://github.com/XIU2/CloudflareSpeedTest) 所有参数
 - **Cloudflare DNS 自动更新**：测速完成后自动通过 Cloudflare API 更新 DNS 记录
-- **多 IP 模式**：支持单 IP（最优）和多 IP（前 N 个）两种更新模式
+- **Scoped API Token 认证**：支持范围受限令牌（推荐，仅需 DNS:Edit 权限），兼容旧的邮箱 + Global API Key
+- **多 IP 模式**：支持单 IP（最优）和多 IP（前 N 个）两种更新模式，逐条校验 API 结果并统计成功/失败
 - **定时任务**：支持定时自动测速
 - **通知推送**：支持 Telegram（含代理）和 Pushplus 通知
-- **代理兼容**：测速时自动处理 PassWall/PassWall2/OpenClash/SSR-Plus/Nikki/Momo/HomeProxy/dae/daed
+- **代理兼容**：测速时自动处理 PassWall/PassWall2/OpenClash/SSR-Plus/Nikki/Momo/HomeProxy/dae/daed；中途停止或异常终止也会自动恢复
+- **IP 列表管理**：网页端查看/编辑/保存 IPv4、IPv6 IP 列表，带格式校验
+- **版本跟随上游**：ipk 版本号与 Release tag 自动跟随 cfst 上游版本（如 `v2.3.6`）
 - **中英双语**：完整的中文界面
 - **架构专用**：每个 ipk 内置对应架构的 cfst 二进制，离线可用
 
@@ -99,8 +102,9 @@ make package/luci-app-cloudflarespeedtest/compile V=s
 | 参数 | 默认值 | 说明 |
 |------|--------|------|
 | Enable DNS Update | 关闭 | 启用 DNS 自动更新 |
-| Cloudflare Email | 空 | 账户邮箱 |
-| API Key | 空 | Global API Key |
+| API Token (scoped) | 空 | 范围受限令牌（推荐），设置后优先于邮箱 + API Key |
+| Cloudflare Email | 空 | 账户邮箱（设置了 API Token 时无需填写） |
+| API Key | 空 | Global API Key（未设置 API Token 时使用） |
 | Zone ID | 空 | 域名 Zone ID |
 | Domain | 空 | 主域名，如 example.com |
 | Subdomain | 空 | 子域名，如 cf → cf.example.com |
@@ -117,15 +121,29 @@ make package/luci-app-cloudflarespeedtest/compile V=s
 | Telegram Notification | 关闭 | 启用 TG 推送 |
 | Bot Token | 空 | Telegram Bot Token |
 | Chat ID | 空 | Telegram 用户/群组 ID |
-| Telegram API Proxy | api.telegram.org | API 代理地址（国内可填反代） |
+| Telegram API Host | api.telegram.org | API 主机地址（国内可填反代域名） |
 | Pushplus Notification | 关闭 | 启用 Pushplus 推送 |
 | Pushplus Token | 空 | Pushplus Token |
 
 ## Cloudflare API 获取方法
 
+### 方式一：Scoped API Token（推荐）
+
+1. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/)
+2. 右上角头像 → **Profile** → **API Tokens** → **Create Token**
+3. 选择模板 **Edit zone DNS**（或自定义权限）
+4. Zone Resources 选择 **Include → Specific zone**，指定你的域名
+5. 创建后把令牌填入插件的 **API Token (scoped)** 字段
+6. 此令牌权限最小化且可随时撤销，泄露风险远低于全局密钥
+
+### 方式二：Global API Key（兼容旧方式）
+
 1. 登录 [Cloudflare Dashboard](https://dash.cloudflare.com/)
 2. 选择域名 → **Overview** → 底部找到 **Zone ID**
 3. **My Profile** → **API Tokens** → **Global API Key** → 查看
+4. 分别填入 **Cloudflare Email** 和 **API Key** 字段
+
+> 两种方式任选其一即可；同时填写时优先使用 Scoped Token。
 
 ## 文件结构
 
@@ -187,6 +205,27 @@ GPL-3.0
 ---
 
 ## 更新说明
+
+### 2.x：Scoped Token、版本跟随上游与稳定性修复
+
+#### 新功能
+
+- **Scoped API Token 认证**：新增 API Token 字段，使用 `Authorization: Bearer` 调用 Cloudflare API；未填写时自动回退到邮箱 + Global API Key，完全向后兼容
+- **版本号跟随上游**：ipk 版本与 Release tag 不再使用独立计数器，直接采用 `cfst_version.txt` 中的上游版本（如上游 v2.3.6 → tag `v2.3.6`、包版本 `2.3.6-1`）；同一上游版本下代码重建时自动递增为 `v2.3.6-r2` / `2.3.6-2`
+
+#### 问题修复
+
+- **停止按钮遗留代理禁用**：测速脚本改为捕获 TERM/INT 信号，收到停止时先终止 cfst 并恢复所有被禁用的代理插件；Web 端停止增加超时强杀与恢复兜底，任何路径都不会遗留被关掉的代理
+- **IPv6 列表保存错乱**：日志页加载 IPv6 列表后保存，此前会错误写入 IPv4 文件；现按当前加载的列表类型写入正确文件，并对保存内容做大小与 IP/CIDR 格式校验
+- **多 IP 模式假成功**：多 IP 更新此前不检查 API 返回结果、无条件报告成功；现逐条校验并在日志与通知中输出准确的成功/失败统计
+
+#### 其他改进
+
+- 定时任务统一由 init.d 管理，消除页面保存与服务脚本双重写 crontab 的冲突
+- 日志页不再过滤含中括号的关键日志（如 `Best IP: 1.2.3.4 [HKG]`），仅过滤进度条
+- 配置文件读取移除 `eval`，改用安全的逐项 `uci -q get`
+
+> 以上改动均在 iStoreOS 24.10 (x86_64) 真机完成端到端验证。
 
 ### OpenClash 恢复与 Telegram 通知修复
 
