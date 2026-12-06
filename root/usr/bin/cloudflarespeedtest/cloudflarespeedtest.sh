@@ -132,7 +132,10 @@ speed_test() {
 
 	echolog "----------- start speed test ----------"
 	echolog "Command: $command"
-	$command >> $LOG_FILE 2>&1
+	# Run cfst in background + wait so that trapped signals are handled
+	# immediately instead of deferring until the foreground command exits
+	$command >> $LOG_FILE 2>&1 &
+	wait $!
 	echolog "----------- end speed test ----------"
 	restore_proxy
 }
@@ -282,7 +285,10 @@ if [ "$1" ]; then
 		test) download_ip_list; speed_test ;;
 		replace) ip_replace ;;
 		updateiplist) rm -f ${IPV4_TXT} ${IPV6_TXT}; download_ip_list ;;
-		restoreproxies) restore_proxy ;;
+		# Fallback invoked by the web UI after a force kill: if the state
+		# file exists, proxies were really disabled, so restore unconditionally
+		# regardless of the current proxy_mode setting
+		restoreproxies) proxy_mode="close"; restore_proxy ;;
 	esac
 	exit
 fi
