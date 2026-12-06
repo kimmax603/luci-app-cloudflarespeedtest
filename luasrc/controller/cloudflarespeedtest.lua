@@ -4,6 +4,15 @@ local PID_FILE = "/tmp/cfst_run.pid"
 local PROXY_STATE = "/tmp/cfst_proxy_state"
 local MAX_IPLIST_SIZE = 2 * 1024 * 1024
 
+-- Get package version from Makefile (injected at build time via control file)
+local function get_version()
+	local v = luci.sys.exec("opkg info luci-app-cloudflarespeedtest 2>/dev/null | grep '^Version:' | cut -d' ' -f2")
+	if v and #v > 0 then
+		return v:match("^%s*(.-)%s*$")
+	end
+	return "unknown"
+end
+
 -- Matches IPv4, IPv4/CIDR and IPv6 (optionally with prefix length).
 -- Note: Lua pattern parentheses are plain captures; a trailing %/? style
 -- modifier must not assume group semantics, hence the explicit alternatives.
@@ -41,6 +50,7 @@ function index()
 	entry({"admin", "services", "cloudflarespeedtest", "getiplist"}, call("act_get_iplist"))
 	entry({"admin", "services", "cloudflarespeedtest", "saveiplist"}, call("act_save_iplist"))
 	entry({"admin", "services", "cloudflarespeedtest", "updateiplist"}, call("act_update_iplist"))
+	entry({"admin", "services", "cloudflarespeedtest", "version"}, call("act_version")).leaf = true
 end
 
 function act_status()
@@ -142,4 +152,9 @@ function act_update_iplist()
 	luci.sys.call("/usr/bin/cloudflarespeedtest/cloudflarespeedtest.sh updateiplist")
 	luci.http.prepare_content("application/json")
 	luci.http.write_json({ok = true})
+end
+
+function act_version()
+	luci.http.prepare_content("application/json")
+	luci.http.write_json({version = get_version()})
 end

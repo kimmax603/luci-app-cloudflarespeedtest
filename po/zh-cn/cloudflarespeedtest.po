@@ -195,6 +195,9 @@ msgstr "直接指定 IP 段，逗号分隔。如 1.1.1.1,2.2.2.2/24"
 msgid "Status"
 msgstr "状态"
 
+msgid "Version"
+msgstr "版本"
+
 msgid "Speed Test"
 msgstr "测速"
 

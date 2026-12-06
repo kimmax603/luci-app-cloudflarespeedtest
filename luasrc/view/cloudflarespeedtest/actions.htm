@@ -1,5 +1,15 @@
 <%+cbi/valueheader%>
 <script type="text/javascript">//<![CDATA[
+    const VERSION_URL = '<%=luci.dispatcher.build_url("admin", "services", "cloudflarespeedtest","version")%>';
+
+    XHR.get(VERSION_URL, null,
+        function(x, data) {
+            if (data && data.version) {
+                var versionEl = document.getElementById('cfst_version');
+                if (versionEl) versionEl.innerHTML = '<small>v' + data.version + '</small>';
+            }
+        }
+    );
     const STATUS_URL = '<%=luci.dispatcher.build_url("admin", "services", "cloudflarespeedtest","status")%>';
     const RUN_URL = '<%=luci.dispatcher.build_url("admin", "services", "cloudflarespeedtest","start")%>';
     const STOP_URL = '<%=luci.dispatcher.build_url("admin", "services", "cloudflarespeedtest","stop")%>';
@@ -42,6 +52,11 @@
 <label class="cbi-value-title"><%= translate("Status") %></label>
 <div class="cbi-value-field">
     <p id="cloudflarespeedtest_status"><em><%:Collecting data...%></em></p>
+</div>
+
+<label class="cbi-value-title"><%= translate("Version") %></label>
+<div class="cbi-value-field">
+    <span id="cfst_version"><em>loading...</em></span>
 </div>
 
 <label class="cbi-value-title"><%= translate("Speed Test") %></label>
