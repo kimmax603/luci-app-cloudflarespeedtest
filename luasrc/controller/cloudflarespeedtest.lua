@@ -4,13 +4,16 @@ local PID_FILE = "/tmp/cfst_run.pid"
 local PROXY_STATE = "/tmp/cfst_proxy_state"
 local MAX_IPLIST_SIZE = 2 * 1024 * 1024
 
--- Matches IPv4, IPv4/CIDR and IPv6 (optionally with prefix length)
+-- Matches IPv4, IPv4/CIDR and IPv6 (optionally with prefix length).
+-- Note: Lua pattern parentheses are plain captures; a trailing %/? style
+-- modifier must not assume group semantics, hence the explicit alternatives.
 local function is_valid_ip_line(line)
 	if line:match("^%d+%.%d+%.%d+%.%d+/?%d*$") then
 		return true
 	end
-	-- IPv6: hex groups, dots, optional CIDR prefix
-	if line:match("^[%x:]+(/[0-9]+)?$") and line:find(":") then
+	-- IPv6: hex groups and colons, with optional /prefix suffix
+	if line:find(":", 1, true) and
+	   (line:match("^[%x:]+$") or line:match("^[%x:]+/%d+$")) then
 		return true
 	end
 	return false
